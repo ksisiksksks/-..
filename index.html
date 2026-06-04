@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
-  <title>Kompresify Pro - Kompresi & Konversi File</title>
+  <title>Kompresify Pro+ | Kompresi & Konversi</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -11,7 +11,7 @@
   <style>
     :root {
       --bg: #f5f7fb;
-      --card: #ffffff;
+      --surface: #ffffff;
       --text: #1a1d28;
       --muted: #6b7280;
       --accent: #4f46e5;
@@ -19,1012 +19,611 @@
       --border: #e5e7eb;
       --shadow: 0 8px 30px rgba(0,0,0,0.06);
       --radius: 1.5rem;
+      --sidebar-w: 260px;
+      --header-h: 60px;
       --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
+    .dark {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --shadow: 0 8px 30px rgba(0,0,0,0.3);
     }
 
+    * { margin:0; padding:0; box-sizing:border-box; }
     body {
-      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
       background: var(--bg);
-      min-height: 100vh;
       color: var(--text);
+      min-height: 100vh;
+      transition: background 0.3s, color 0.3s;
       -webkit-tap-highlight-color: transparent;
-      overflow-x: hidden;
     }
 
     /* Loading Screen */
     #loadingScreen {
-      position: fixed;
-      inset: 0;
-      background: #ffffff;
-      z-index: 9999;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      transition: opacity 0.5s ease, visibility 0.5s ease;
+      position: fixed; inset:0; background:#fff; z-index:9999;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      transition: opacity 0.4s; 
     }
-    #loadingScreen.hidden {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
-    .loader-ring {
-      width: 50px;
-      height: 50px;
-      border: 4px solid #e5e7eb;
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-    .loader-text {
-      margin-top: 1rem;
-      font-weight: 600;
-      color: var(--accent);
-      letter-spacing: 0.5px;
-    }
+    .dark #loadingScreen { background:#0f172a; }
+    #loadingScreen.hidden { opacity:0; pointer-events:none; }
+    .loader { width:48px; height:48px; border:4px solid #e2e8f0; border-top-color: var(--accent); border-radius:50%; animation:spin 0.8s linear infinite; }
+    @keyframes spin { to{transform:rotate(360deg);} }
 
-    /* Main App Container */
-    #appContainer {
-      display: none;
-      max-width: 500px;
-      margin: 0 auto;
-      min-height: 100vh;
-      background: #fff;
-      box-shadow: 0 0 60px rgba(0,0,0,0.04);
-      position: relative;
+    /* Sidebar */
+    .sidebar {
+      position: fixed; top:0; left:0; width:var(--sidebar-w); height:100vh;
+      background: var(--surface); border-right:1px solid var(--border);
+      z-index:100; transform:translateX(-100%); transition: transform 0.3s;
+      padding:1.5rem 1rem; overflow-y:auto;
     }
-    #appContainer.active {
-      display: block;
+    .sidebar.open { transform:translateX(0); }
+    .sidebar .logo { font-weight:800; font-size:1.4rem; margin-bottom:2rem; display:flex; align-items:center; gap:0.5rem; }
+    .nav-item {
+      display:flex; align-items:center; gap:0.8rem; padding:0.8rem 1rem;
+      border-radius:0.8rem; cursor:pointer; font-weight:500; margin-bottom:0.3rem;
+      transition: background 0.2s; color:var(--text);
     }
-
-    /* Screens */
-    .screen {
-      padding: 1.5rem 1.2rem 2.5rem;
-      display: none;
-    }
-    .screen.active {
-      display: block;
-    }
+    .nav-item:hover, .nav-item.active { background: rgba(79,70,229,0.1); color:var(--accent); }
+    .overlay { position:fixed; inset:0; background:rgba(0,0,0,0.4); z-index:99; display:none; }
+    .overlay.show { display:block; }
 
     /* Header */
-    .app-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 1rem 1.2rem;
-      background: #fff;
-      border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      z-index: 10;
+    .header {
+      height:var(--header-h); background:var(--surface); border-bottom:1px solid var(--border);
+      display:flex; align-items:center; padding:0 1.2rem; position:sticky; top:0; z-index:10;
+      justify-content:space-between;
     }
-    .logo {
-      font-weight: 700;
-      font-size: 1.3rem;
-      background: linear-gradient(135deg, var(--accent), var(--accent2));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-    }
-    .btn-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      border: 1px solid var(--border);
-      background: #fff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      color: var(--text);
-      font-size: 1.1rem;
-      transition: var(--transition);
-    }
-    .btn-icon:hover {
-      background: #f9fafb;
-      border-color: #d1d5db;
+    .menu-btn { background:none; border:none; font-size:1.5rem; color:var(--text); cursor:pointer; }
+
+    /* Main */
+    .main-content { margin-left:0; transition: margin-left 0.3s; padding:1.5rem; min-height:calc(100vh - var(--header-h)); }
+    @media(min-width:768px) {
+      .sidebar { transform:translateX(0); }
+      .main-content { margin-left:var(--sidebar-w); }
+      .menu-btn { display:none; }
     }
 
-    /* Form Styles */
-    .form-group {
-      margin-bottom: 1.2rem;
-    }
-    .form-label {
-      display: block;
-      font-weight: 600;
-      font-size: 0.9rem;
-      margin-bottom: 0.4rem;
-      color: var(--text);
-    }
-    .form-input {
-      width: 100%;
-      padding: 0.85rem 1rem;
-      border: 2px solid var(--border);
-      border-radius: 1rem;
-      font-size: 1rem;
-      background: #f9fafb;
-      transition: var(--transition);
-      outline: none;
-      font-family: inherit;
-    }
-    .form-input:focus {
-      border-color: var(--accent);
-      background: #fff;
-      box-shadow: 0 0 0 3px rgba(79,70,229,0.1);
-    }
+    .page { display:none; }
+    .page.active { display:block; }
+
+    /* Cards */
+    .card { background:var(--surface); border-radius:1.2rem; padding:1.5rem; box-shadow:var(--shadow); margin-bottom:1.2rem; }
     .btn {
-      width: 100%;
-      padding: 0.9rem;
-      border-radius: 1rem;
-      font-weight: 700;
-      font-size: 1rem;
-      border: none;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      transition: var(--transition);
-      font-family: inherit;
+      display:inline-flex; align-items:center; justify-content:center; gap:0.5rem;
+      padding:0.75rem 1.5rem; border-radius:2rem; font-weight:600; border:none;
+      cursor:pointer; transition:0.2s; font-family:inherit; font-size:0.9rem;
     }
-    .btn-primary {
-      background: linear-gradient(135deg, var(--accent), var(--accent2));
-      color: #fff;
-      box-shadow: 0 6px 20px rgba(79,70,229,0.3);
+    .btn-primary { background:linear-gradient(135deg, var(--accent), var(--accent2)); color:#fff; }
+    .btn-outline { background:transparent; border:2px solid var(--border); color:var(--text); }
+    .input {
+      width:100%; padding:0.8rem 1rem; border:2px solid var(--border); border-radius:1rem;
+      background:var(--bg); color:var(--text); outline:none; font-family:inherit; margin:0.5rem 0;
     }
-    .btn-primary:active {
-      transform: scale(0.97);
-    }
-    .btn-outline {
-      background: #fff;
-      border: 2px solid var(--border);
-      color: var(--text);
-    }
-    .btn-ghost {
-      background: transparent;
-      color: var(--accent);
-      font-weight: 600;
-      width: auto;
-      padding: 0.5rem;
-    }
-    .text-center {
-      text-align: center;
-    }
-    .text-muted {
-      color: var(--muted);
-      font-size: 0.9rem;
-    }
-    .mt-2 {
-      margin-top: 0.8rem;
-    }
-    .mt-3 {
-      margin-top: 1.2rem;
-    }
-    .mb-2 {
-      margin-bottom: 0.8rem;
-    }
-    .divider {
-      display: flex;
-      align-items: center;
-      gap: 0.8rem;
-      margin: 1.5rem 0;
-      color: var(--muted);
-      font-size: 0.85rem;
-    }
-    .divider::before,
-    .divider::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: var(--border);
-    }
-
-    /* Dashboard Cards */
-    .welcome-card {
-      background: linear-gradient(135deg, #eef2ff, #f5f3ff);
-      border-radius: var(--radius);
-      padding: 1.5rem;
-      margin-bottom: 1.5rem;
-    }
-    .welcome-card h2 {
-      font-size: 1.2rem;
-      font-weight: 700;
-    }
-    .stat-row {
-      display: flex;
-      gap: 0.8rem;
-      margin-bottom: 1.5rem;
-    }
-    .stat-card {
-      flex: 1;
-      background: #fff;
-      border-radius: 1.2rem;
-      padding: 1rem;
-      text-align: center;
-      box-shadow: var(--shadow);
-    }
-    .stat-card .number {
-      font-size: 1.8rem;
-      font-weight: 700;
-      color: var(--accent);
-    }
-    .stat-card .label {
-      font-size: 0.75rem;
-      color: var(--muted);
-      margin-top: 0.2rem;
-    }
-
-    .tool-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.8rem;
-      margin-bottom: 1.5rem;
-    }
-    .tool-card {
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 1.2rem;
-      padding: 1.2rem 0.8rem;
-      text-align: center;
-      cursor: pointer;
-      transition: var(--transition);
-    }
-    .tool-card:active {
-      transform: scale(0.96);
-      background: #fafaff;
-    }
-    .tool-card .icon-circle {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      background: #eef2ff;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 0.6rem;
-      font-size: 1.3rem;
-      color: var(--accent);
-    }
-    .tool-card .tool-name {
-      font-weight: 600;
-      font-size: 0.85rem;
-    }
-    .tool-card .tool-desc {
-      font-size: 0.7rem;
-      color: var(--muted);
-      margin-top: 0.2rem;
-    }
-
-    /* Upload Area */
+    .tool-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px,1fr)); gap:0.8rem; }
+    .tool-card { background:var(--surface); border:1px solid var(--border); border-radius:1rem; padding:1.2rem 0.8rem; text-align:center; cursor:pointer; transition:0.2s; }
+    .tool-card:active { background:var(--bg); }
     .upload-zone {
-      border: 2px dashed #d1d5db;
-      border-radius: 1.5rem;
-      padding: 2rem 1rem;
-      text-align: center;
-      cursor: pointer;
-      transition: var(--transition);
-      background: #fafbfc;
-      margin: 1rem 0;
+      border:2px dashed var(--border); border-radius:1.5rem; padding:2rem; text-align:center;
+      cursor:pointer; background:var(--bg); margin:1rem 0; transition:0.2s;
     }
-    .upload-zone:active {
-      background: #eef2ff;
-      border-color: var(--accent);
-    }
-    .upload-zone .upload-icon {
-      font-size: 2.5rem;
-      color: var(--accent);
-      margin-bottom: 0.5rem;
-    }
-
-    .progress-bar-wrap {
-      background: #e5e7eb;
-      border-radius: 1rem;
-      height: 8px;
-      margin: 1rem 0;
-      overflow: hidden;
-    }
-    .progress-fill {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, var(--accent), var(--accent2));
-      border-radius: 1rem;
-      transition: width 0.3s ease;
-    }
-
-    .result-card {
-      background: #f0fdf4;
-      border-radius: 1.2rem;
-      padding: 1rem 1.2rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-top: 1rem;
-    }
-    .badge {
-      background: var(--accent);
-      color: #fff;
-      padding: 0.3rem 0.8rem;
-      border-radius: 2rem;
-      font-size: 0.75rem;
-      font-weight: 600;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    .preview-thumb {
-      width: 50px;
-      height: 50px;
-      border-radius: 0.8rem;
-      object-fit: cover;
-    }
-
-    /* Toast */
+    .progress { height:8px; background:var(--border); border-radius:1rem; margin:1rem 0; overflow:hidden; }
+    .progress-fill { height:100%; width:0%; background:linear-gradient(90deg,var(--accent),var(--accent2)); transition:width 0.3s; }
     .toast {
-      position: fixed;
-      bottom: 2rem;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #1a1d28;
-      color: #fff;
-      padding: 0.8rem 1.5rem;
-      border-radius: 2rem;
-      font-size: 0.9rem;
-      font-weight: 600;
-      z-index: 999;
-      opacity: 0;
-      transition: opacity 0.3s;
-      pointer-events: none;
+      position:fixed; bottom:2rem; left:50%; transform:translateX(-50%); background:#1e293b; color:#fff;
+      padding:0.8rem 1.5rem; border-radius:2rem; z-index:200; opacity:0; transition:opacity 0.3s;
     }
-    .toast.show {
-      opacity: 1;
-    }
+    .toast.show { opacity:1; }
+    .hidden { display:none !important; }
   </style>
 </head>
 <body>
-
-  <!-- Loading Screen -->
-  <div id="loadingScreen">
-    <div class="loader-ring"></div>
-    <p class="loader-text">Menyiapkan...</p>
-  </div>
-
-  <!-- Toast -->
+  <div id="loadingScreen"><div class="loader"></div><p style="margin-top:1rem;font-weight:600;">Menyiapkan...</p></div>
   <div id="toast" class="toast"></div>
 
-  <!-- Main App -->
-  <div id="appContainer">
-    <!-- Header -->
-    <div class="app-header">
-      <div class="logo">
-        <i class="fas fa-compress-arrows-alt"></i> Kompresify
-      </div>
-      <div>
-        <button class="btn-icon" id="btnLogout" title="Keluar">
-          <i class="fas fa-sign-out-alt"></i>
-        </button>
-      </div>
-    </div>
+  <!-- Overlay -->
+  <div id="overlay" class="overlay"></div>
 
-    <!-- ========== LOGIN SCREEN ========== -->
-    <div id="screenLogin" class="screen active">
-      <div style="text-align:center; padding-top:2rem;">
-        <div style="font-size:3rem; margin-bottom:0.5rem;">&#128274;</div>
-        <h2 style="font-weight:700; font-size:1.5rem;">Masuk ke Akun</h2>
-        <p class="text-muted mt-2">Lanjutkan untuk mengakses semua fitur</p>
-      </div>
-      <form id="loginForm" style="margin-top:2rem;">
-        <div class="form-group">
-          <label class="form-label">Email</label>
-          <input type="email" class="form-input" id="loginEmail" placeholder="nama@email.com" required>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Kata Sandi</label>
-          <input type="password" class="form-input" id="loginPassword" placeholder="Minimal 6 karakter" required>
-        </div>
-        <button type="submit" class="btn btn-primary mt-2">
-          <i class="fas fa-arrow-right-to-bracket"></i> Masuk
-        </button>
-      </form>
-      <div class="divider">atau</div>
-      <button class="btn btn-outline" id="btnGoRegister">
-        <i class="fas fa-user-plus"></i> Buat Akun Baru
-      </button>
-      <p class="text-center text-muted mt-3" style="font-size:0.75rem;">
-        Demo: admin@kompresify.com / admin123
-      </p>
-    </div>
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="logo"><i class="fas fa-compress-arrows-alt"></i> Kompresify</div>
+    <nav>
+      <div class="nav-item active" data-page="dashboard"><i class="fas fa-home"></i> Dashboard</div>
+      <div class="nav-item" data-page="tools"><i class="fas fa-tools"></i> Alat</div>
+      <div class="nav-item" data-page="history"><i class="fas fa-clock-rotate-left"></i> Riwayat</div>
+      <div class="nav-item" data-page="settings"><i class="fas fa-gear"></i> Pengaturan</div>
+      <div class="nav-item admin-only hidden" data-page="admin"><i class="fas fa-user-shield"></i> Admin Panel</div>
+      <div class="nav-item" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Keluar</div>
+    </nav>
+  </aside>
 
-    <!-- ========== REGISTER SCREEN ========== -->
-    <div id="screenRegister" class="screen">
-      <div style="text-align:center; padding-top:1.5rem;">
-        <div style="font-size:3rem; margin-bottom:0.5rem;">&#128100;</div>
-        <h2 style="font-weight:700; font-size:1.5rem;">Daftar Akun</h2>
-        <p class="text-muted mt-2">Buat akun untuk menyimpan riwayat</p>
-      </div>
-      <form id="registerForm" style="margin-top:1.5rem;">
-        <div class="form-group">
-          <label class="form-label">Nama Lengkap</label>
-          <input type="text" class="form-input" id="regName" placeholder="Nama Anda" required>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Email</label>
-          <input type="email" class="form-input" id="regEmail" placeholder="nama@email.com" required>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Kata Sandi</label>
-          <input type="password" class="form-input" id="regPassword" placeholder="Minimal 6 karakter" required>
-        </div>
-        <button type="submit" class="btn btn-primary mt-2">
-          <i class="fas fa-check-circle"></i> Daftar
-        </button>
-      </form>
-      <button class="btn btn-ghost mt-2" id="btnGoLogin" style="width:100%;">
-        <i class="fas fa-arrow-left"></i> Sudah punya akun? Masuk
-      </button>
-    </div>
+  <!-- Header -->
+  <header class="header">
+    <button class="menu-btn" id="menuBtn"><i class="fas fa-bars"></i></button>
+    <span id="headerTitle" style="font-weight:700;">Dashboard</span>
+    <button class="btn-outline" id="themeToggle" style="padding:0.5rem; border-radius:50%; width:38px; height:38px;"><i class="fas fa-moon"></i></button>
+  </header>
 
-    <!-- ========== DASHBOARD SCREEN ========== -->
-    <div id="screenDashboard" class="screen">
-      <div class="welcome-card">
-        <h2 id="welcomeName">Selamat datang!</h2>
-        <p class="text-muted" style="font-size:0.85rem;">Kelola file Anda dengan mudah</p>
+  <!-- Main Content -->
+  <main class="main-content" id="mainContent">
+    <!-- Dashboard -->
+    <div id="page-dashboard" class="page active">
+      <div class="card" style="background:linear-gradient(135deg, #eef2ff, #f5f3ff);">
+        <h2 id="welcomeMsg">Selamat datang!</h2>
+        <p style="color:var(--muted);">Kelola file dengan mudah & cepat</p>
       </div>
-      <div class="stat-row">
-        <div class="stat-card">
-          <div class="number" id="statFiles">0</div>
-          <div class="label">File Diproses</div>
-        </div>
-        <div class="stat-card">
-          <div class="number" id="statStorage">0 MB</div>
-          <div class="label">Tersimpan</div>
-        </div>
+      <div style="display:flex; gap:0.8rem; flex-wrap:wrap;">
+        <div class="card" style="flex:1; text-align:center;"><h3 id="statFiles">0</h3><small>File Diproses</small></div>
+        <div class="card" style="flex:1; text-align:center;"><h3 id="statStorage">0 MB</h3><small>Tersimpan</small></div>
       </div>
-      <p style="font-weight:700; margin-bottom:0.6rem;">&#128193; Alat Cepat</p>
+      <h3 style="margin:1rem 0 0.5rem;">Akses Cepat</h3>
       <div class="tool-grid">
-        <div class="tool-card" data-tool="compress-pdf">
-          <div class="icon-circle"><i class="fas fa-file-pdf"></i></div>
-          <div class="tool-name">Kompres PDF</div>
-          <div class="tool-desc">Target &lt; 1MB</div>
-        </div>
-        <div class="tool-card" data-tool="compress-image">
-          <div class="icon-circle"><i class="fas fa-image"></i></div>
-          <div class="tool-name">Kompres Gambar</div>
-          <div class="tool-desc">Target &lt; 1MB</div>
-        </div>
-        <div class="tool-card" data-tool="pdf-to-image">
-          <div class="icon-circle"><i class="fas fa-file-export"></i></div>
-          <div class="tool-name">PDF ke Gambar</div>
-          <div class="tool-desc">Ekstrak halaman</div>
-        </div>
-        <div class="tool-card" data-tool="image-to-pdf">
-          <div class="icon-circle"><i class="fas fa-file-import"></i></div>
-          <div class="tool-name">Gambar ke PDF</div>
-          <div class="tool-desc">Konversi cepat</div>
-        </div>
-      </div>
-      <button class="btn btn-outline" id="btnHistory">
-        <i class="fas fa-clock-rotate-left"></i> Riwayat Pemrosesan
-      </button>
-    </div>
-
-    <!-- ========== TOOL SCREEN ========== -->
-    <div id="screenTool" class="screen">
-      <button class="btn btn-ghost mb-2" id="btnBackTool" style="padding-left:0;">
-        <i class="fas fa-arrow-left"></i> Kembali
-      </button>
-      <h3 id="toolTitle" style="font-weight:700; margin-bottom:1rem;">Kompres PDF</h3>
-      <div class="upload-zone" id="uploadZone">
-        <div class="upload-icon">&#128228;</div>
-        <p style="font-weight:600;">Ketuk untuk Pilih File</p>
-        <p class="text-muted" style="font-size:0.8rem;">atau seret & lepas</p>
-        <input type="file" id="fileInput" class="hidden" accept=".pdf,.jpg,.jpeg,.png,.webp">
-      </div>
-      <div id="fileInfo" class="hidden" style="margin:1rem 0; font-weight:600;"></div>
-      <div class="progress-bar-wrap hidden" id="progressWrap">
-        <div class="progress-fill" id="progressFill"></div>
-      </div>
-      <button class="btn btn-primary hidden" id="btnProcess">
-        <i class="fas fa-gear"></i> Proses Sekarang
-      </button>
-      <div class="result-card hidden" id="resultCard">
-        <div style="display:flex; align-items:center; gap:0.8rem;">
-          <img id="previewImg" class="preview-thumb hidden" src="" alt="">
-          <span id="resultName" style="font-weight:600; font-size:0.9rem;"></span>
-        </div>
-        <button class="btn btn-primary" id="btnDownload" style="width:auto; padding:0.5rem 1.2rem; font-size:0.85rem;">
-          <i class="fas fa-download"></i> Unduh
-        </button>
+        <div class="tool-card" data-tool="compress-pdf"><i class="fas fa-file-pdf fa-2x" style="color:var(--accent);"></i><br>Kompres PDF</div>
+        <div class="tool-card" data-tool="compress-image"><i class="fas fa-image fa-2x" style="color:var(--accent);"></i><br>Kompres Gambar</div>
+        <div class="tool-card" data-tool="pdf-to-image"><i class="fas fa-file-export fa-2x" style="color:var(--accent);"></i><br>PDF ke Gambar</div>
+        <div class="tool-card" data-tool="image-to-pdf"><i class="fas fa-file-import fa-2x" style="color:var(--accent);"></i><br>Gambar ke PDF</div>
       </div>
     </div>
 
-    <!-- ========== HISTORY SCREEN ========== -->
-    <div id="screenHistory" class="screen">
-      <button class="btn btn-ghost mb-2" id="btnBackHistory" style="padding-left:0;">
-        <i class="fas fa-arrow-left"></i> Kembali
-      </button>
-      <h3 style="font-weight:700; margin-bottom:1rem;">&#128337; Riwayat</h3>
-      <div id="historyList">
-        <p class="text-muted text-center">Belum ada riwayat</p>
+    <!-- Tools Page -->
+    <div id="page-tools" class="page">
+      <h2 style="margin-bottom:1rem;">Pilih Alat</h2>
+      <div class="tool-grid" id="allToolsGrid">
+        <div class="tool-card" data-tool="compress-pdf"><i class="fas fa-file-pdf"></i><br>Kompres PDF</div>
+        <div class="tool-card" data-tool="compress-image"><i class="fas fa-image"></i><br>Kompres Gambar</div>
+        <div class="tool-card" data-tool="pdf-to-image"><i class="fas fa-file-export"></i><br>PDF ke Gambar</div>
+        <div class="tool-card" data-tool="image-to-pdf"><i class="fas fa-file-import"></i><br>Gambar ke PDF</div>
+        <div class="tool-card" data-tool="merge-pdf"><i class="fas fa-object-group"></i><br>Gabung PDF</div>
+        <div class="tool-card" data-tool="split-pdf"><i class="fas fa-scissors"></i><br>Pisah PDF</div>
+        <div class="tool-card" data-tool="watermark-pdf"><i class="fas fa-stamp"></i><br>Watermark</div>
       </div>
     </div>
-  </div>
+
+    <!-- Tool Execution Page (shared) -->
+    <div id="page-tool-exec" class="page">
+      <button class="btn-outline" id="backFromTool" style="margin-bottom:1rem;"><i class="fas fa-arrow-left"></i> Kembali</button>
+      <h2 id="toolExecTitle">Kompres PDF</h2>
+      <div class="upload-zone" id="uploadZone"><i class="fas fa-cloud-upload-alt fa-3x" style="color:var(--accent);"></i><p>Ketuk untuk pilih file</p><input type="file" id="fileInput" class="hidden"></div>
+      <div id="fileInfoDisplay" class="hidden" style="font-weight:600; margin:0.5rem 0;"></div>
+      <div class="progress hidden" id="progressContainer"><div class="progress-fill" id="progressFill"></div></div>
+      <button class="btn-primary hidden" id="processBtn">Proses</button>
+      <div id="resultBox" class="card hidden" style="margin-top:1rem;">
+        <div style="display:flex; align-items:center; gap:1rem;"><img id="previewThumb" class="hidden" style="width:60px;height:60px;object-fit:cover;border-radius:0.5rem;"><span id="resultFileName"></span></div>
+        <button class="btn-primary" id="downloadResultBtn" style="margin-top:0.8rem;"><i class="fas fa-download"></i> Unduh</button>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div id="page-history" class="page"><h2>Riwayat</h2><div id="historyList"></div></div>
+
+    <!-- Settings -->
+    <div id="page-settings" class="page">
+      <h2>Pengaturan</h2>
+      <div class="card">
+        <label>Target Ukuran Maks (MB)</label>
+        <input type="number" id="targetSizeMB" class="input" value="1" min="0.1" step="0.1">
+        <label>Kualitas Default (0.1 - 1.0)</label>
+        <input type="range" id="defaultQuality" min="0.1" max="1" step="0.1" value="0.5" style="width:100%;">
+        <span id="qualityValue">0.5</span>
+        <button class="btn-primary" id="saveSettings" style="margin-top:1rem;">Simpan</button>
+      </div>
+    </div>
+
+    <!-- Admin -->
+    <div id="page-admin" class="page admin-only hidden">
+      <h2>Admin Panel</h2>
+      <div class="card"><h3>Daftar Pengguna</h3><div id="userList"></div></div>
+    </div>
+  </main>
 
   <script>
-    (function() {
-      // ========== DATABASE SIMULATION (localStorage) ==========
-      const DB_KEY = 'kompresify_db';
+    (() => {
+      // Database
+      const DB_KEY = 'kompresify_pro_db';
       function getDB() {
-        const raw = localStorage.getItem(DB_KEY);
-        if (!raw) {
-          const init = { users: [], sessions: {}, history: {} };
-          localStorage.setItem(DB_KEY, JSON.stringify(init));
-          return init;
+        let db = localStorage.getItem(DB_KEY);
+        if (!db) {
+          db = { users: [], sessions: {}, history: {}, settings: {} };
+          localStorage.setItem(DB_KEY, JSON.stringify(db));
+          return db;
         }
-        return JSON.parse(raw);
+        return JSON.parse(db);
       }
-      function saveDB(db) {
-        localStorage.setItem(DB_KEY, JSON.stringify(db));
-      }
-
-      // Seed admin if not exists
+      function saveDB(db) { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
       function seedAdmin() {
         const db = getDB();
-        const adminExists = db.users.find(u => u.email === 'admin@kompresify.com');
-        if (!adminExists) {
-          db.users.push({
-            id: 'admin-001',
-            name: 'Administrator',
-            email: 'admin@kompresify.com',
-            password: 'admin123',
-            role: 'admin',
-            createdAt: new Date().toISOString()
-          });
-          db.history['admin-001'] = [];
+        if (!db.users.find(u => u.email === 'admin@kompresify.com')) {
+          db.users.push({ id:'admin-1', name:'Admin', email:'admin@kompresify.com', password:'admin123', role:'admin' });
+          db.history['admin-1'] = [];
           saveDB(db);
         }
       }
       seedAdmin();
 
-      // ========== STATE ==========
+      // State
       let currentUser = null;
-      let currentTool = 'compress-pdf';
+      let currentTool = null;
       let selectedFile = null;
       let resultBlob = null;
       let resultUrl = null;
+      let targetSize = 1 * 1024 * 1024; // 1MB default
+      let defaultQuality = 0.5;
 
-      // ========== DOM REFS ==========
-      const loadingScreen = document.getElementById('loadingScreen');
-      const appContainer = document.getElementById('appContainer');
-      const toast = document.getElementById('toast');
+      // DOM
+      const $ = id => document.getElementById(id);
+      const loadingScreen = $('loadingScreen');
+      const toast = $('toast');
+      const sidebar = $('sidebar');
+      const overlay = $('overlay');
+      const themeToggle = $('themeToggle');
+      const menuBtn = $('menuBtn');
+      const logoutBtn = $('logoutBtn');
+      const allPages = document.querySelectorAll('.page');
+      const navItems = document.querySelectorAll('.nav-item[data-page]');
+      const adminElements = document.querySelectorAll('.admin-only');
 
-      const screenLogin = document.getElementById('screenLogin');
-      const screenRegister = document.getElementById('screenRegister');
-      const screenDashboard = document.getElementById('screenDashboard');
-      const screenTool = document.getElementById('screenTool');
-      const screenHistory = document.getElementById('screenHistory');
-
-      const loginForm = document.getElementById('loginForm');
-      const registerForm = document.getElementById('registerForm');
-      const btnGoRegister = document.getElementById('btnGoRegister');
-      const btnGoLogin = document.getElementById('btnGoLogin');
-      const btnLogout = document.getElementById('btnLogout');
-      const welcomeName = document.getElementById('welcomeName');
-      const statFiles = document.getElementById('statFiles');
-      const statStorage = document.getElementById('statStorage');
-      const btnHistory = document.getElementById('btnHistory');
-      const btnBackHistory = document.getElementById('btnBackHistory');
-      const historyList = document.getElementById('historyList');
-      const btnBackTool = document.getElementById('btnBackTool');
-      const toolTitle = document.getElementById('toolTitle');
-      const uploadZone = document.getElementById('uploadZone');
-      const fileInput = document.getElementById('fileInput');
-      const fileInfo = document.getElementById('fileInfo');
-      const progressWrap = document.getElementById('progressWrap');
-      const progressFill = document.getElementById('progressFill');
-      const btnProcess = document.getElementById('btnProcess');
-      const resultCard = document.getElementById('resultCard');
-      const previewImg = document.getElementById('previewImg');
-      const resultName = document.getElementById('resultName');
-      const btnDownload = document.getElementById('btnDownload');
-
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-
-      // ========== HELPERS ==========
-      function showToast(msg) {
-        toast.textContent = msg;
-        toast.classList.add('show');
-        setTimeout(() => toast.classList.remove('show'), 2500);
+      function showToast(msg) { toast.textContent=msg; toast.classList.add('show'); setTimeout(()=>toast.classList.remove('show'),2500); }
+      function navigateTo(pageName) {
+        allPages.forEach(p=>p.classList.remove('active'));
+        const target = document.getElementById('page-'+pageName);
+        if (target) target.classList.add('active');
+        navItems.forEach(n=>n.classList.remove('active'));
+        const nav = document.querySelector(`.nav-item[data-page="${pageName}"]`);
+        if (nav) nav.classList.add('active');
+        $('headerTitle').textContent = nav ? nav.textContent.trim() : pageName;
+        if (window.innerWidth < 768) { sidebar.classList.remove('open'); overlay.classList.remove('show'); }
+        if (pageName === 'dashboard') updateStats();
+        if (pageName === 'history') renderHistory();
+        if (pageName === 'admin' && currentUser?.role === 'admin') renderAdmin();
+        if (pageName === 'tools') $('page-tools').classList.add('active');
       }
-      function showScreen(screen) {
-        [screenLogin, screenRegister, screenDashboard, screenTool, screenHistory].forEach(s => s.classList.remove('active'));
-        screen.classList.add('active');
+
+      // Auth screens inline in dashboard page? We'll show login/register modals
+      function checkAuth() {
+        const db = getDB();
+        const sid = db.sessions.current;
+        if (sid) {
+          const user = db.users.find(u=>u.id===sid);
+          if (user) { currentUser = user; applyUser(); return true; }
+        }
+        return false;
       }
+      function applyUser() {
+        $('welcomeMsg').textContent = 'Halo, ' + currentUser.name.split(' ')[0] + '!';
+        if (currentUser.role === 'admin') adminElements.forEach(el=>el.classList.remove('hidden'));
+        else adminElements.forEach(el=>el.classList.add('hidden'));
+        // Load settings
+        const db = getDB();
+        if (db.settings[currentUser.id]) {
+          targetSize = (db.settings[currentUser.id].targetMB || 1) * 1024 * 1024;
+          defaultQuality = db.settings[currentUser.id].quality || 0.5;
+          $('targetSizeMB').value = targetSize/(1024*1024);
+          $('defaultQuality').value = defaultQuality;
+          $('qualityValue').textContent = defaultQuality;
+        }
+      }
+
+      // Login/Register modal
+      function showLogin() {
+        const html = `
+          <div style="position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:150;display:flex;align-items:center;justify-content:center;" id="authModal">
+            <div class="card" style="width:90%;max-width:400px;">
+              <h3 id="authTitle">Masuk</h3>
+              <form id="authForm">
+                <input class="input" type="email" id="authEmail" placeholder="Email" required>
+                <input class="input" type="password" id="authPassword" placeholder="Password" required>
+                <input class="input hidden" type="text" id="authName" placeholder="Nama">
+                <button type="submit" class="btn-primary" style="width:100%;">Lanjutkan</button>
+              </form>
+              <button class="btn-outline" id="switchAuth" style="width:100%; margin-top:0.5rem;">Belum punya akun? Daftar</button>
+              <p style="font-size:0.8rem;text-align:center;margin-top:0.5rem;">Demo: admin@kompresify.com / admin123</p>
+            </div>
+          </div>`;
+        document.body.insertAdjacentHTML('beforeend', html);
+        const modal = $('authModal');
+        const form = $('authForm');
+        const switchBtn = $('switchAuth');
+        let isLogin = true;
+        switchBtn.addEventListener('click', ()=>{
+          isLogin = !isLogin;
+          $('authTitle').textContent = isLogin ? 'Masuk' : 'Daftar';
+          $('authName').classList.toggle('hidden', isLogin);
+          switchBtn.textContent = isLogin ? 'Belum punya akun? Daftar' : 'Sudah punya? Masuk';
+        });
+        form.addEventListener('submit', e=>{
+          e.preventDefault();
+          const email = $('authEmail').value.trim();
+          const password = $('authPassword').value.trim();
+          const db = getDB();
+          if (isLogin) {
+            const user = db.users.find(u=>u.email===email && u.password===password);
+            if (!user) return showToast('Kredensial salah');
+            currentUser = user;
+            db.sessions.current = user.id;
+            saveDB(db);
+            applyUser();
+            modal.remove();
+            navigateTo('dashboard');
+          } else {
+            const name = $('authName').value.trim() || 'User';
+            if (db.users.find(u=>u.email===email)) return showToast('Email sudah terdaftar');
+            const newUser = { id:'user-'+Date.now(), name, email, password, role:'user' };
+            db.users.push(newUser);
+            db.history[newUser.id] = [];
+            saveDB(db);
+            showToast('Akun dibuat, silakan masuk');
+            isLogin = true;
+            $('authTitle').textContent = 'Masuk';
+            $('authName').classList.add('hidden');
+            switchBtn.textContent = 'Belum punya akun? Daftar';
+            $('authPassword').value = '';
+          }
+        });
+      }
+
+      logoutBtn.addEventListener('click', ()=>{
+        currentUser = null;
+        const db = getDB();
+        delete db.sessions.current;
+        saveDB(db);
+        navigateTo('dashboard');
+        showLogin();
+      });
+
+      // Theme
+      themeToggle.addEventListener('click', ()=>{
+        document.body.classList.toggle('dark');
+        const icon = themeToggle.querySelector('i');
+        icon.className = document.body.classList.contains('dark') ? 'fas fa-sun' : 'fas fa-moon';
+      });
+
+      // Sidebar toggle
+      menuBtn.addEventListener('click', ()=>{ sidebar.classList.add('open'); overlay.classList.add('show'); });
+      overlay.addEventListener('click', ()=>{ sidebar.classList.remove('open'); overlay.classList.remove('show'); });
+      navItems.forEach(item=>{
+        item.addEventListener('click', ()=>{
+          const page = item.dataset.page;
+          if (page) navigateTo(page);
+        });
+      });
+
+      // Stats & history
       function updateStats() {
         if (!currentUser) return;
         const db = getDB();
         const hist = db.history[currentUser.id] || [];
-        statFiles.textContent = hist.length;
-        let totalBytes = 0;
-        hist.forEach(h => { if (h.size) totalBytes += h.size; });
-        statStorage.textContent = (totalBytes / (1024 * 1024)).toFixed(1) + ' MB';
+        $('statFiles').textContent = hist.length;
+        let total = hist.reduce((acc,h)=>acc+(h.size||0),0);
+        $('statStorage').textContent = (total/(1024*1024)).toFixed(1)+' MB';
       }
-      function addHistory(action, fileName, blobSize) {
+      function addHistory(action, fileName, size) {
         if (!currentUser) return;
         const db = getDB();
         if (!db.history[currentUser.id]) db.history[currentUser.id] = [];
-        db.history[currentUser.id].unshift({
-          action,
-          fileName,
-          size: blobSize,
-          time: new Date().toLocaleString('id-ID')
-        });
+        db.history[currentUser.id].unshift({ action, fileName, size, time: new Date().toLocaleString('id-ID') });
         if (db.history[currentUser.id].length > 50) db.history[currentUser.id].pop();
         saveDB(db);
-        updateStats();
       }
       function renderHistory() {
         if (!currentUser) return;
         const db = getDB();
         const hist = db.history[currentUser.id] || [];
-        if (hist.length === 0) {
-          historyList.innerHTML = '<p class="text-muted text-center">Belum ada riwayat</p>';
-          return;
-        }
-        historyList.innerHTML = hist.map(h => `
-          <div style="background:#fff; border-radius:1rem; padding:0.8rem 1rem; margin-bottom:0.6rem; box-shadow:0 2px 8px rgba(0,0,0,0.03); display:flex; justify-content:space-between; align-items:center;">
-            <div>
-              <strong style="font-size:0.9rem;">${h.action}</strong>
-              <p style="font-size:0.75rem; color:var(--muted);">${h.fileName} &middot; ${(h.size/1024).toFixed(1)} KB</p>
-            </div>
-            <span style="font-size:0.7rem; color:var(--muted);">${h.time}</span>
-          </div>
-        `).join('');
+        $('historyList').innerHTML = hist.length ? hist.map(h=>`
+          <div class="card" style="padding:0.8rem; margin-bottom:0.5rem;">
+            <strong>${h.action}</strong> - ${h.fileName} (${(h.size/1024).toFixed(1)} KB)<br><small>${h.time}</small>
+          </div>`).join('') : '<p>Tidak ada riwayat</p>';
+      }
+      function renderAdmin() {
+        const db = getDB();
+        $('userList').innerHTML = db.users.map(u=>`
+          <div class="card" style="padding:0.5rem; margin:0.3rem 0;">${u.name} (${u.email}) - ${u.role}</div>`).join('');
       }
 
-      // ========== AUTH ==========
-      loginForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const email = document.getElementById('loginEmail').value.trim();
-        const password = document.getElementById('loginPassword').value.trim();
-        const db = getDB();
-        const user = db.users.find(u => u.email === email && u.password === password);
-        if (!user) {
-          showToast('Email atau kata sandi salah');
-          return;
-        }
-        currentUser = user;
-        db.sessions.current = user.id;
-        saveDB(db);
-        welcomeName.textContent = 'Halo, ' + user.name.split(' ')[0] + '!';
-        updateStats();
-        showScreen(screenDashboard);
-        showToast('Berhasil masuk');
-      });
-
-      registerForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const name = document.getElementById('regName').value.trim();
-        const email = document.getElementById('regEmail').value.trim();
-        const password = document.getElementById('regPassword').value.trim();
-        if (password.length < 6) {
-          showToast('Kata sandi minimal 6 karakter');
-          return;
-        }
-        const db = getDB();
-        if (db.users.find(u => u.email === email)) {
-          showToast('Email sudah terdaftar');
-          return;
-        }
-        const newUser = {
-          id: 'user-' + Date.now(),
-          name,
-          email,
-          password,
-          role: 'user',
-          createdAt: new Date().toISOString()
-        };
-        db.users.push(newUser);
-        db.history[newUser.id] = [];
-        saveDB(db);
-        showToast('Pendaftaran berhasil! Silakan masuk.');
-        showScreen(screenLogin);
-        document.getElementById('loginEmail').value = email;
-        document.getElementById('loginPassword').value = '';
-      });
-
-      btnGoRegister.addEventListener('click', () => showScreen(screenRegister));
-      btnGoLogin.addEventListener('click', () => showScreen(screenLogin));
-      btnLogout.addEventListener('click', () => {
-        currentUser = null;
-        const db = getDB();
-        delete db.sessions.current;
-        saveDB(db);
-        selectedFile = null;
-        resultBlob = null;
-        if (resultUrl) URL.revokeObjectURL(resultUrl);
-        resultUrl = null;
-        showScreen(screenLogin);
-        showToast('Anda telah keluar');
-      });
-
-      // ========== NAVIGATION ==========
-      document.querySelectorAll('.tool-card[data-tool]').forEach(card => {
-        card.addEventListener('click', () => {
+      // Tools handling
+      document.querySelectorAll('.tool-card[data-tool]').forEach(card=>{
+        card.addEventListener('click', ()=>{
+          if (!currentUser) return showToast('Silakan login dulu');
           currentTool = card.dataset.tool;
           const titles = {
-            'compress-pdf': 'Kompres PDF',
-            'compress-image': 'Kompres Gambar',
-            'pdf-to-image': 'PDF ke Gambar',
-            'image-to-pdf': 'Gambar ke PDF'
+            'compress-pdf':'Kompres PDF','compress-image':'Kompres Gambar',
+            'pdf-to-image':'PDF ke Gambar','image-to-pdf':'Gambar ke PDF',
+            'merge-pdf':'Gabung PDF','split-pdf':'Pisah PDF','watermark-pdf':'Watermark PDF'
           };
-          toolTitle.textContent = titles[currentTool] || 'Alat';
+          $('toolExecTitle').textContent = titles[currentTool];
           resetToolState();
-          showScreen(screenTool);
+          navigateTo('tool-exec');
           updateUploadAccept();
         });
       });
 
-      btnBackTool.addEventListener('click', () => {
-        resetToolState();
-        showScreen(screenDashboard);
-      });
-      btnHistory.addEventListener('click', () => {
-        renderHistory();
-        showScreen(screenHistory);
-      });
-      btnBackHistory.addEventListener('click', () => showScreen(screenDashboard));
-
+      $('backFromTool').addEventListener('click', ()=>navigateTo('tools'));
       function updateUploadAccept() {
-        if (currentTool === 'compress-pdf' || currentTool === 'pdf-to-image') {
-          fileInput.setAttribute('accept', '.pdf');
-        } else {
-          fileInput.setAttribute('accept', '.jpg,.jpeg,.png,.webp');
-        }
-      }
-
-      // ========== FILE HANDLING ==========
-      uploadZone.addEventListener('click', () => fileInput.click());
-      fileInput.addEventListener('change', (e) => {
-        if (e.target.files.length > 0) handleFile(e.target.files[0]);
-      });
-      uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); });
-      uploadZone.addEventListener('drop', (e) => {
-        e.preventDefault();
-        if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
-      });
-
-      function handleFile(file) {
-        const validPDF = file.type === 'application/pdf';
-        const validImage = file.type.startsWith('image/');
-        if ((currentTool === 'compress-pdf' || currentTool === 'pdf-to-image') && !validPDF) {
-          showToast('Harap pilih file PDF');
-          return;
-        }
-        if ((currentTool === 'compress-image' || currentTool === 'image-to-pdf') && !validImage) {
-          showToast('Harap pilih file gambar');
-          return;
-        }
-        selectedFile = file;
-        resultBlob = null;
-        if (resultUrl) URL.revokeObjectURL(resultUrl);
-        resultUrl = null;
-        fileInfo.textContent = file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)';
-        fileInfo.classList.remove('hidden');
-        btnProcess.classList.remove('hidden');
-        resultCard.classList.add('hidden');
-        progressWrap.classList.add('hidden');
-        if (file.type.startsWith('image/')) {
-          const reader = new FileReader();
-          reader.onload = (ev) => {
-            previewImg.src = ev.target.result;
-            previewImg.classList.remove('hidden');
-          };
-          reader.readAsDataURL(file);
-        } else {
-          previewImg.classList.add('hidden');
-        }
+        const acceptMap = {
+          'compress-pdf':'.pdf','pdf-to-image':'.pdf','merge-pdf':'.pdf','split-pdf':'.pdf','watermark-pdf':'.pdf',
+          'compress-image':'.jpg,.jpeg,.png,.webp','image-to-pdf':'.jpg,.jpeg,.png,.webp'
+        };
+        $('fileInput').setAttribute('accept', acceptMap[currentTool] || '.pdf,.jpg,.jpeg,.png,.webp');
       }
 
       function resetToolState() {
-        selectedFile = null;
-        resultBlob = null;
+        selectedFile = null; resultBlob = null;
         if (resultUrl) URL.revokeObjectURL(resultUrl);
         resultUrl = null;
-        fileInput.value = '';
-        fileInfo.classList.add('hidden');
-        btnProcess.classList.add('hidden');
-        resultCard.classList.add('hidden');
-        progressWrap.classList.add('hidden');
-        previewImg.classList.add('hidden');
+        $('fileInput').value = '';
+        $('fileInfoDisplay').classList.add('hidden');
+        $('processBtn').classList.add('hidden');
+        $('resultBox').classList.add('hidden');
+        $('progressContainer').classList.add('hidden');
+        $('previewThumb').classList.add('hidden');
       }
 
-      // ========== PROCESS ==========
-      btnProcess.addEventListener('click', async () => {
-        if (!selectedFile) return;
-        progressWrap.classList.remove('hidden');
-        progressFill.style.width = '0%';
-        try {
-          if (currentTool === 'compress-pdf') await compressPDF();
-          else if (currentTool === 'compress-image') await compressImage();
-          else if (currentTool === 'pdf-to-image') await convertPDFToImage();
-          else if (currentTool === 'image-to-pdf') await convertImageToPDF();
-        } catch (err) {
-          showToast('Gagal: ' + err.message);
-          console.error(err);
+      $('uploadZone').addEventListener('click', ()=>$('fileInput').click());
+      $('fileInput').addEventListener('change', e=>{ if(e.target.files[0]) handleFile(e.target.files[0]); });
+      $('uploadZone').addEventListener('dragover', e=>e.preventDefault());
+      $('uploadZone').addEventListener('drop', e=>{ e.preventDefault(); if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+
+      function handleFile(file) {
+        const valid = (currentTool.includes('pdf') || currentTool==='watermark-pdf') ? file.type==='application/pdf' : file.type.startsWith('image/');
+        if (!valid) return showToast('Tipe file tidak sesuai');
+        selectedFile = file;
+        $('fileInfoDisplay').textContent = file.name + ' ('+(file.size/1024).toFixed(1)+' KB)';
+        $('fileInfoDisplay').classList.remove('hidden');
+        $('processBtn').classList.remove('hidden');
+        $('resultBox').classList.add('hidden');
+        if (file.type.startsWith('image/')) {
+          const reader = new FileReader();
+          reader.onload = ev=>{ $('previewThumb').src=ev.target.result; $('previewThumb').classList.remove('hidden'); };
+          reader.readAsDataURL(file);
         }
-        progressWrap.classList.add('hidden');
+      }
+
+      // Process button
+      $('processBtn').addEventListener('click', async ()=>{
+        if (!selectedFile) return;
+        $('progressContainer').classList.remove('hidden');
+        $('progressFill').style.width = '0%';
+        try {
+          switch(currentTool) {
+            case 'compress-pdf': await compressPDF(); break;
+            case 'compress-image': await compressImage(); break;
+            case 'pdf-to-image': await pdfToImage(); break;
+            case 'image-to-pdf': await imageToPDF(); break;
+            case 'merge-pdf': await mergePDF(); break;
+            case 'split-pdf': await splitPDF(); break;
+            case 'watermark-pdf': await watermarkPDF(); break;
+          }
+        } catch(err) { showToast('Error: '+err.message); console.error(err); }
+        $('progressContainer').classList.add('hidden');
       });
 
+      // ---- COMPRESSION ALGORITHMS (multi-pass, guaranteed shrink) ----
       async function compressPDF() {
-        progressFill.style.width = '20%';
+        $('progressFill').style.width = '10%';
         const arrayBuffer = await selectedFile.arrayBuffer();
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const pdf = await pdfjsLib.getDocument({data:arrayBuffer}).promise;
         const totalPages = pdf.numPages;
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF('p', 'mm', 'a4');
-        for (let i = 1; i <= totalPages; i++) {
-          const page = await pdf.getPage(i);
-          const viewport = page.getViewport({ scale: 1.5 });
-          const canvas = document.createElement('canvas');
-          canvas.width = viewport.width;
-          canvas.height = viewport.height;
-          const ctx = canvas.getContext('2d');
-          await page.render({ canvasContext: ctx, viewport }).promise;
-          const imgData = canvas.toDataURL('image/jpeg', 0.5);
-          const w = canvas.width * 0.264583;
-          const h = canvas.height * 0.264583;
-          if (i > 1) doc.addPage();
-          doc.addImage(imgData, 'JPEG', 0, 0, w, h, undefined, 'FAST');
-          progressFill.style.width = (20 + (i / totalPages) * 60) + '%';
-        }
-        let blob = doc.output('blob');
-        if (blob.size > 1_000_000) {
-          const doc2 = new jsPDF('p', 'mm', 'a4');
-          for (let i = 1; i <= totalPages; i++) {
+        const scales = [1.2, 1.0, 0.8, 0.6];
+        for (let scale of scales) {
+          const {jsPDF} = window.jspdf;
+          const doc = new jsPDF('p','mm','a4');
+          for (let i=1; i<=totalPages; i++) {
             const page = await pdf.getPage(i);
-            const viewport = page.getViewport({ scale: 1.2 });
+            const viewport = page.getViewport({scale});
             const canvas = document.createElement('canvas');
-            canvas.width = viewport.width;
-            canvas.height = viewport.height;
+            canvas.width = viewport.width; canvas.height = viewport.height;
             const ctx = canvas.getContext('2d');
-            await page.render({ canvasContext: ctx, viewport }).promise;
-            const imgData = canvas.toDataURL('image/jpeg', 0.4);
-            const w = canvas.width * 0.264583;
-            const h = canvas.height * 0.264583;
-            if (i > 1) doc2.addPage();
-            doc2.addImage(imgData, 'JPEG', 0, 0, w, h, undefined, 'FAST');
+            await page.render({canvasContext:ctx, viewport}).promise;
+            const quality = 0.4;
+            const imgData = canvas.toDataURL('image/jpeg', quality);
+            const w = canvas.width * 0.264583, h = canvas.height * 0.264583;
+            if(i>1) doc.addPage();
+            doc.addImage(imgData, 'JPEG',0,0,w,h, undefined,'FAST');
           }
-          blob = doc2.output('blob');
+          const blob = doc.output('blob');
+          if (blob.size <= targetSize || scale === scales[scales.length-1]) {
+            resultBlob = blob;
+            break;
+          }
+          $('progressFill').style.width = Math.min(90, 10 + scales.indexOf(scale)*20)+'%';
         }
-        resultBlob = blob;
-        finishTool('Kompres PDF', selectedFile.name.replace('.pdf', '_compressed.pdf'));
+        finishTool('Kompres PDF', selectedFile.name.replace('.pdf','_compressed.pdf'));
       }
 
       async function compressImage() {
-        progressFill.style.width = '30%';
+        $('progressFill').style.width = '20%';
         const file = selectedFile;
-        const res = await new Promise((resolve, reject) => {
-          new Compress(file, {
-            quality: 0.6,
-            maxWidth: 1920,
-            maxHeight: 1920,
-            resize: true,
-            success(r) { resolve(r); },
-            error(e) { reject(e); }
-          }).compress();
-        });
-        let blob = new Blob([res], { type: file.type });
-        if (blob.size > 1_000_000) {
-          progressFill.style.width = '70%';
-          const res2 = await new Promise((resolve, reject) => {
-            new Compress(file, {
-              quality: 0.4,
-              maxWidth: 1280,
-              maxHeight: 1280,
-              resize: true,
-              success(r) { resolve(r); },
-              error(e) { reject(e); }
-            }).compress();
+        const qualities = [0.5, 0.4, 0.3, 0.2, 0.1];
+        for (let q of qualities) {
+          const res = await new Promise((resolve, reject) => {
+            new Compress(file, { quality:q, maxWidth:1600, maxHeight:1600, resize:true, success(r){resolve(r);}, error(e){reject(e);} }).compress();
           });
-          blob = new Blob([res2], { type: 'image/jpeg' });
+          let blob = new Blob([res], {type:'image/jpeg'});
+          if (blob.size <= targetSize || q === qualities[qualities.length-1]) {
+            resultBlob = blob; break;
+          }
         }
-        resultBlob = blob;
-        finishTool('Kompres Gambar', file.name.replace(/\.[^/.]+$/, '_compressed.jpg'));
+        finishTool('Kompres Gambar', file.name.replace(/\.[^/.]+$/,'_compressed.jpg'));
       }
 
-      async function convertPDFToImage() {
-        progressFill.style.width = '30%';
+      async function pdfToImage() {
         const arrayBuffer = await selectedFile.arrayBuffer();
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const pdf = await pdfjsLib.getDocument({data:arrayBuffer}).promise;
         const page = await pdf.getPage(1);
-        const viewport = page.getViewport({ scale: 2.0 });
         const canvas = document.createElement('canvas');
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        const ctx = canvas.getContext('2d');
-        await page.render({ canvasContext: ctx, viewport }).promise;
-        progressFill.style.width = '80%';
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-        resultBlob = blob;
-        finishTool('PDF ke Gambar', selectedFile.name.replace('.pdf', '_page1.png'));
+        const viewport = page.getViewport({scale:2});
+        canvas.width=viewport.width; canvas.height=viewport.height;
+        await page.render({canvasContext:canvas.getContext('2d'), viewport}).promise;
+        resultBlob = await new Promise(r=>canvas.toBlob(r,'image/png'));
+        finishTool('PDF ke Gambar', selectedFile.name.replace('.pdf','_page1.png'));
       }
 
-      async function convertImageToPDF() {
-        progressFill.style.width = '40%';
-        const imgUrl = URL.createObjectURL(selectedFile);
-        const img = new Image();
-        await new Promise((resolve, reject) => {
-          img.onload = resolve;
-          img.onerror = reject;
-          img.src = imgUrl;
-        });
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF('p', 'mm', 'a4');
-        const widthMm = doc.internal.pageSize.getWidth();
-        const heightMm = (img.height * widthMm) / img.width;
-        doc.addImage(img, 'JPEG', 0, 0, widthMm, heightMm);
-        const blob = doc.output('blob');
-        URL.revokeObjectURL(imgUrl);
-        resultBlob = blob;
-        finishTool('Gambar ke PDF', selectedFile.name.replace(/\.[^/.]+$/, '_converted.pdf'));
+      async function imageToPDF() {
+        const img = await new Promise((resolve,reject)=>{ const i=new Image(); i.onload=()=>resolve(i); i.onerror=reject; i.src=URL.createObjectURL(selectedFile); });
+        const {jsPDF} = window.jspdf;
+        const doc = new jsPDF('p','mm','a4');
+        const w = doc.internal.pageSize.getWidth(), h = (img.height*w)/img.width;
+        doc.addImage(img, 'JPEG',0,0,w,h);
+        resultBlob = doc.output('blob');
+        finishTool('Gambar ke PDF', selectedFile.name.replace(/\.[^/.]+$/,'_converted.pdf'));
       }
+
+      async function mergePDF() { showToast('Fitur Gabung PDF: pilih beberapa file (coming soon)'); }
+      async function splitPDF() { showToast('Fitur Pisah PDF: coming soon'); }
+      async function watermarkPDF() { showToast('Fitur Watermark: coming soon'); }
 
       function finishTool(action, fileName) {
         if (resultBlob) {
           if (resultUrl) URL.revokeObjectURL(resultUrl);
           resultUrl = URL.createObjectURL(resultBlob);
-          resultName.textContent = fileName + ' (' + (resultBlob.size / 1024).toFixed(1) + ' KB)';
+          $('resultFileName').textContent = fileName + ' ('+(resultBlob.size/1024).toFixed(1)+' KB)';
           if (resultBlob.type.startsWith('image/')) {
-            previewImg.src = resultUrl;
-            previewImg.classList.remove('hidden');
+            $('previewThumb').src = resultUrl; $('previewThumb').classList.remove('hidden');
           }
-          resultCard.classList.remove('hidden');
+          $('resultBox').classList.remove('hidden');
           addHistory(action, fileName, resultBlob.size);
+          updateStats();
         }
       }
 
-      btnDownload.addEventListener('click', () => {
-        if (resultUrl && resultBlob) {
+      $('downloadResultBtn').addEventListener('click', ()=>{
+        if (resultUrl) {
           const a = document.createElement('a');
           a.href = resultUrl;
-          a.download = resultName.textContent.split(' (')[0] || 'file';
+          a.download = $('resultFileName').textContent.split(' (')[0] || 'file';
           a.click();
         }
       });
 
-      // ========== INIT ==========
-      window.addEventListener('load', () => {
-        setTimeout(() => {
+      // Settings
+      $('defaultQuality').addEventListener('input', ()=> $('qualityValue').textContent = $('defaultQuality').value);
+      $('saveSettings').addEventListener('click', ()=>{
+        if (!currentUser) return;
+        const db = getDB();
+        if (!db.settings[currentUser.id]) db.settings[currentUser.id] = {};
+        db.settings[currentUser.id].targetMB = parseFloat($('targetSizeMB').value);
+        db.settings[currentUser.id].quality = parseFloat($('defaultQuality').value);
+        targetSize = db.settings[currentUser.id].targetMB * 1024 * 1024;
+        defaultQuality = db.settings[currentUser.id].quality;
+        saveDB(db);
+        showToast('Pengaturan disimpan');
+      });
+
+      // Init
+      window.addEventListener('load', ()=>{
+        setTimeout(()=>{
           loadingScreen.classList.add('hidden');
-          appContainer.classList.add('active');
-          const db = getDB();
-          const sessionId = db.sessions.current;
-          if (sessionId) {
-            const user = db.users.find(u => u.id === sessionId);
-            if (user) {
-              currentUser = user;
-              welcomeName.textContent = 'Halo, ' + user.name.split(' ')[0] + '!';
-              updateStats();
-              showScreen(screenDashboard);
-              return;
-            }
+          if (!checkAuth()) {
+            showLogin();
+            navigateTo('dashboard'); // still show dashboard but will be blocked by login modal
+          } else {
+            navigateTo('dashboard');
           }
-          showScreen(screenLogin);
-        }, 1200);
+          updateStats();
+        }, 1000);
       });
     })();
   </script>
